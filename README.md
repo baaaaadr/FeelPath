@@ -24,6 +24,19 @@ idf.py -p COM3 flash monitor   # replace COM3 with your board's port
 ## Layout
 
 ```
-CMakeLists.txt     Project definition
-main/main.c        Entry point (app_main)
+main/
+  main.c                 Start-up and the 20 Hz sensing loop
+  board_config.h         All pins and bus settings (update from the wiring diagram)
+components/
+  tfluna/                TF-Luna LiDAR (UART)
+  jsn_sr04t/             JSN-SR04T ultrasonic
+  mpu6050/               MPU6050 IMU (I2C)
+  drv2605l/              DRV2605L haptic driver (I2C)
+  detection/             Hazard detection, hardware-independent
+  haptics/               Haptic patterns and the player task
+sdkconfig.defaults       XIAO ESP32-S3 settings (8 MB flash, console on USB)
 ```
+
+Most components are still stubs (marked `TODO`): the firmware builds and runs, but reports every part as missing.
+
+**Drivers:** all four are our own. Each part needs only a handful of UART frames or I2C registers, and the usual community components use ESP-IDF's legacy I2C driver, which can't run alongside the `i2c_master` driver used here.
