@@ -25,6 +25,7 @@
 static const char *TAG = "feelpath";
 
 #define SENSING_PERIOD_MS 50  // 20 Hz
+#define LOG_EVERY_N_FRAMES 10 // readings logged at 2 Hz
 
 static i2c_master_bus_handle_t s_i2c0;
 static i2c_master_bus_handle_t s_i2c1;
@@ -84,14 +85,29 @@ static void sensing_task(void *arg)
 {
     (void)arg;
     TickType_t last_wake = xTaskGetTickCount();
+    int log_tick = 0;
 
     while (true) {
         detection_input_t in = {.timestamp_us = esp_timer_get_time()};
 
         tfluna_reading_t lidar;
-        if (s_lidar_ok && tfluna_read(&lidar) == ESP_OK && lidar.reliable) {
+        const esp_err_t lidar_err = s_lidar_ok ? tfluna_read(&lidar) : ESP_ERR_INVALID_STATE;
+        if (lidar_err == ESP_OK && lidar.reliable) {
             in.lidar_valid = true;
             in.lidar_cm = lidar.distance_cm;
+        }
+
+        if (++log_tick >= LOG_EVERY_N_FRAMES) {
+            log_tick = 0;
+            if (lidar_err == ESP_OK) {
+                ESP_LOGI(TAG, "lidar %4u cm  amp %5u  %.1f C%s", lidar.distance_cm, lidar.amplitude,
+                         lidar.temperature_c, lidar.reliable ? "" : "  (weak signal)");
+            } else {
+                tfluna_stats_t stats;
+                tfluna_get_stats(&stats);
+                ESP_LOGI(TAG, "lidar: no data (%lu frames, %lu checksum errors so far)",
+                         (unsigned long)stats.frames, (unsigned long)stats.checksum_errors);
+            }
         }
 
         int sonar_cm;
