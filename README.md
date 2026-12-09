@@ -35,6 +35,9 @@ components/
   detection/             Hazard detection, hardware-independent
   haptics/               Haptic patterns and the player task
 sdkconfig.defaults       XIAO ESP32-S3 settings (8 MB flash, console on USB)
+hardware/
+  feelpath_kicad.kicad_sch  Wiring schematic (KiCad): source of truth for the pins
+tests/hardware/          Separate ESP-IDF project: standalone test per component
 ```
 
 Most components are still stubs (marked `TODO`): the firmware builds and runs, but reports every part as missing.

@@ -3,5 +3,9 @@ managed_components/
 sdkconfig.old
 .vscode/
 .clangd
+
+# Drop folder for files received from teammates (contains their own git repos).
+# Anything worth keeping is copied into hardware/ or tests/.
+infos/
 .DS_Store
 Thumbs.db

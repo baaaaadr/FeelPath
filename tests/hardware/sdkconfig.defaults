@@ -1,0 +1,8 @@
+# Cible : ESP32-S3
+CONFIG_IDF_TARGET="esp32s3"
+
+# Le XIAO ESP32-S3 a 8 Mo de flash
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+
+# Console (logs) sur l'USB natif (USB-Serial-JTAG) : c'est le port USB-C de la carte
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
