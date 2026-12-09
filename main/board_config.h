@@ -52,6 +52,11 @@
 // User LED on the XIAO, active low
 #define BOARD_LED             GPIO_NUM_21
 
+// Which motor follows which sensor: DRV2605L #1 is on I2C bus 0, #2 on I2C bus 1.
+// Swap these if the motors sit the other way round in the handle.
+#define BOARD_LIDAR_MOTOR     1   // follows the LiDAR (floor ahead)
+#define BOARD_SONAR_MOTOR     2   // follows the ultrasonic sensor (head height)
+
 // I2C addresses
 #define BOARD_MPU6050_ADDR    0x68
 #define BOARD_DRV2605L_ADDR   0x5A

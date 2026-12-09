@@ -1,47 +1,61 @@
-// Hazard detection: turns one frame of sensor readings into the cue to play.
-// Hardware-independent on purpose (no ESP-IDF drivers here), so it can be tested on its own,
-// like FeelPathCore in the iOS prototype (SceneAnalyzer + AlertDecider).
+// Obstacle detection: turns one frame of sensor readings into a vibration level per motor.
+// One motor follows the LiDAR (aimed at the floor ahead), the other follows the ultrasonic
+// sensor (aimed up). The closer the obstacle, the stronger that motor vibrates.
+//
+// Hardware-independent on purpose (no ESP-IDF code here), so it is tested on a PC:
+// see tests/detection.
 #pragma once
 
 #include <stdbool.h>
 #include <stdint.h>
 
-// Ordered by urgency: when several apply, the highest value wins.
-typedef enum {
-    CUE_CLEAR = 0,
-    CUE_OBSTACLE,     // obstacle in the path
-    CUE_STAIRS_DOWN,  // drop-off ahead (stairs, kerb, hole)
-    CUE_HEAD_HEIGHT,  // overhanging obstacle (ultrasonic)
-    CUE_VERY_CLOSE,   // obstacle imminent
-} cue_t;
+typedef struct {
+    float far_cm;      // vibration starts below this distance
+    float near_cm;     // full strength at or below this distance
+    uint8_t min_level; // level at far_cm: the weakest vibration that can still be felt
+} detection_range_t;
 
 typedef struct {
-    bool lidar_valid;
-    float lidar_cm;      // TF-Luna, aimed down ~1.5 m ahead
-    bool sonar_valid;
-    float sonar_cm;      // JSN-SR04T, aimed ~45 deg up
-    bool imu_valid;
-    float pitch_deg;     // cane tilt
+    // The LiDAR's normal reading is the floor ahead, so far_cm must stay below that distance,
+    // or the floor itself counts as an obstacle. Set it once the sensor's mounting is fixed.
+    detection_range_t lidar;
+    detection_range_t sonar;
+    // The ultrasonic sensor cannot measure below ~25 cm: an obstacle that gets that close shows
+    // up as "nothing in range". If the last valid reading was within sonar_hold_cm, the motor
+    // keeps full strength for up to sonar_hold_ms instead of going silent.
+    float sonar_hold_cm;
+    uint32_t sonar_hold_ms;
+} detection_config_t;
+
+// Provisional values, to tune with real measurements.
+#define DETECTION_CONFIG_DEFAULT {                                       \
+    .lidar = {.far_cm = 120.0f, .near_cm = 30.0f, .min_level = 70},      \
+    .sonar = {.far_cm = 150.0f, .near_cm = 30.0f, .min_level = 70},      \
+    .sonar_hold_cm = 40.0f,                                              \
+    .sonar_hold_ms = 1000,                                               \
+}
+
+typedef enum {
+    SONAR_NO_DATA = 0,     // no reading (sensor missing, wiring)
+    SONAR_DISTANCE,        // valid distance in sonar_cm
+    SONAR_NOTHING_IN_RANGE // nothing between 25 and 450 cm (or closer than 25 cm)
+} sonar_state_t;
+
+typedef struct {
     int64_t timestamp_us;
+    bool lidar_valid;
+    float lidar_cm;
+    sonar_state_t sonar_state;
+    float sonar_cm;
 } detection_input_t;
 
 typedef struct {
-    float user_height_cm;      // overhangs above this are ignored
-    float obstacle_cm;         // obstacle cue threshold
-    float very_close_cm;       // very-close cue threshold
-    float drop_threshold_cm;   // floor lower than expected by this much = drop-off
-} detection_config_t;
-
-#define DETECTION_CONFIG_DEFAULT { \
-    .user_height_cm = 175.0f,      \
-    .obstacle_cm = 200.0f,         \
-    .very_close_cm = 80.0f,        \
-    .drop_threshold_cm = 14.0f,    \
-}
+    uint8_t lidar_level;  // 0 (off) - 255 (full), for the LiDAR motor
+    uint8_t sonar_level;  // same, for the ultrasonic motor
+} detection_output_t;
 
 void detection_init(const detection_config_t *config);
+detection_output_t detection_update(const detection_input_t *input);
 
-// Call once per sensor frame; returns the cue to play now (with hysteresis and debouncing).
-cue_t detection_update(const detection_input_t *input);
-
-const char *cue_name(cue_t cue);
+// Distance -> level for one range: 0 beyond far_cm, min_level at far_cm, 255 at near_cm.
+uint8_t detection_level_for_distance(const detection_range_t *range, float distance_cm);

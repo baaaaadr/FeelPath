@@ -32,12 +32,22 @@ components/
   jsn_sr04t/             JSN-SR04T ultrasonic
   mpu6050/               MPU6050 IMU (I2C)
   drv2605l/              DRV2605L haptic driver (I2C)
-  detection/             Hazard detection, hardware-independent
-  haptics/               Haptic patterns and the player task
+  detection/             Obstacle detection: distance -> vibration level per motor (hardware-independent)
+  haptics/               Sends each motor its level (one motor per sensor)
 sdkconfig.defaults       XIAO ESP32-S3 settings (8 MB flash, console on USB)
 hardware/
   feelpath_kicad.kicad_sch  Wiring schematic (KiCad): source of truth for the pins
 tests/hardware/          Separate ESP-IDF project: standalone test per component
+tests/detection/         PC tests for the detection logic (no board needed)
+```
+
+**How it works:** one motor follows the LiDAR (aimed at the floor ahead), the other the ultrasonic sensor (aimed up). The closer an obstacle, the stronger that motor vibrates. Distances and strengths are in `DETECTION_CONFIG_DEFAULT` ([detection.h](components/detection/include/detection.h)); which motor follows which sensor is in `board_config.h`.
+
+**Detection tests on the PC** (needs `gcc`, from the repo root):
+
+```
+gcc -std=c11 -Wall -Wextra -Icomponents/detection/include tests/detection/test_detection.c components/detection/detection.c -o build/test_detection.exe
+build/test_detection.exe
 ```
 
 Most components are still stubs (marked `TODO`): the firmware builds and runs, but reports every part as missing.
