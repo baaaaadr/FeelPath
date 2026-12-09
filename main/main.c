@@ -70,7 +70,7 @@ static void init_hardware(void)
     };
     s_sonar_ok = jsn_sr04t_init(&sonar) == ESP_OK;
 
-    s_imu_ok = mpu6050_init(&s_imu, s_i2c0, BOARD_MPU6050_ADDR) == ESP_OK;
+    s_imu_ok = mpu6050_init(&s_imu, s_i2c0, BOARD_MPU6050_ADDR, BOARD_I2C_FREQ_HZ) == ESP_OK;
 
     const bool motor_a_ok = drv2605l_init(&s_motor_a, s_i2c0, BOARD_DRV2605L_ADDR) == ESP_OK;
     const bool motor_b_ok = drv2605l_init(&s_motor_b, s_i2c1, BOARD_DRV2605L_ADDR) == ESP_OK;
@@ -97,6 +97,18 @@ static void sensing_task(void *arg)
             in.lidar_cm = lidar.distance_cm;
         }
 
+        int sonar_cm;
+        if (s_sonar_ok && jsn_sr04t_measure_cm(&sonar_cm) == ESP_OK) {
+            in.sonar_valid = true;
+            in.sonar_cm = sonar_cm;
+        }
+
+        mpu6050_reading_t imu;
+        if (s_imu_ok && mpu6050_read(&s_imu, &imu) == ESP_OK) {
+            in.imu_valid = true;
+            in.pitch_deg = imu.pitch_deg;
+        }
+
         if (++log_tick >= LOG_EVERY_N_FRAMES) {
             log_tick = 0;
             if (lidar_err == ESP_OK) {
@@ -108,18 +120,13 @@ static void sensing_task(void *arg)
                 ESP_LOGI(TAG, "lidar: no data (%lu frames, %lu checksum errors so far)",
                          (unsigned long)stats.frames, (unsigned long)stats.checksum_errors);
             }
-        }
-
-        int sonar_cm;
-        if (s_sonar_ok && jsn_sr04t_measure_cm(&sonar_cm) == ESP_OK) {
-            in.sonar_valid = true;
-            in.sonar_cm = sonar_cm;
-        }
-
-        mpu6050_reading_t imu;
-        if (s_imu_ok && mpu6050_read(&s_imu, &imu) == ESP_OK) {
-            in.imu_valid = true;
-            in.pitch_deg = imu.pitch_deg;
+            if (in.imu_valid) {
+                ESP_LOGI(TAG, "imu   pitch %6.1f  roll %6.1f deg | acc %5.2f %5.2f %5.2f g | "
+                              "gyro %6.1f %6.1f %6.1f dps",
+                         imu.pitch_deg, imu.roll_deg, imu.ax, imu.ay, imu.az, imu.gx, imu.gy, imu.gz);
+            } else {
+                ESP_LOGI(TAG, "imu: no data");
+            }
         }
 
         haptics_set_cue(detection_update(&in));
