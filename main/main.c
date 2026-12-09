@@ -100,10 +100,11 @@ static void sensing_task(void *arg)
             in.lidar_cm = lidar.distance_cm;
         }
 
-        int sonar_cm;
-        if (s_sonar_ok && jsn_sr04t_measure_cm(&sonar_cm) == ESP_OK) {
+        jsn_sr04t_reading_t sonar;
+        const esp_err_t sonar_err = s_sonar_ok ? jsn_sr04t_read(&sonar) : ESP_ERR_INVALID_STATE;
+        if (sonar_err == ESP_OK) {
             in.sonar_valid = true;
-            in.sonar_cm = sonar_cm;
+            in.sonar_cm = sonar.distance_cm;
         }
 
         mpu6050_reading_t imu;
@@ -122,6 +123,16 @@ static void sensing_task(void *arg)
                 tfluna_get_stats(&stats);
                 ESP_LOGI(TAG, "lidar: no data (%lu frames, %lu checksum errors so far)",
                          (unsigned long)stats.frames, (unsigned long)stats.checksum_errors);
+            }
+            if (sonar_err == ESP_OK) {
+                ESP_LOGI(TAG, "sonar %5.1f cm  (raw %5.1f)", sonar.distance_cm, sonar.raw_cm);
+            } else if (sonar_err == ESP_ERR_NOT_FOUND) {
+                ESP_LOGI(TAG, "sonar: nothing in range (25-450 cm)");
+            } else {
+                jsn_sr04t_stats_t stats;
+                jsn_sr04t_get_stats(&stats);
+                ESP_LOGI(TAG, "sonar: no echo (%lu of %lu pings without echo)",
+                         (unsigned long)stats.no_echo, (unsigned long)stats.measurements);
             }
             if (in.imu_valid) {
                 ESP_LOGI(TAG, "imu   pitch %6.1f  roll %6.1f deg | acc %5.2f %5.2f %5.2f g | "
