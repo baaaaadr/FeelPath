@@ -14,7 +14,7 @@
 typedef struct {
     uint16_t start_ms;
     uint16_t duration_ms;
-    uint8_t level;  // 0-127
+    uint8_t level;  // 0-255
 } haptic_pulse_t;
 
 typedef struct {

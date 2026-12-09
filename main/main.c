@@ -72,8 +72,11 @@ static void init_hardware(void)
 
     s_imu_ok = mpu6050_init(&s_imu, s_i2c0, BOARD_MPU6050_ADDR, BOARD_I2C_FREQ_HZ) == ESP_OK;
 
-    const bool motor_a_ok = drv2605l_init(&s_motor_a, s_i2c0, BOARD_DRV2605L_ADDR) == ESP_OK;
-    const bool motor_b_ok = drv2605l_init(&s_motor_b, s_i2c1, BOARD_DRV2605L_ADDR) == ESP_OK;
+    // Each motor buzzes ~1 s during its calibration.
+    const bool motor_a_ok =
+        drv2605l_init(&s_motor_a, s_i2c0, BOARD_DRV2605L_ADDR, BOARD_I2C_FREQ_HZ) == ESP_OK;
+    const bool motor_b_ok =
+        drv2605l_init(&s_motor_b, s_i2c1, BOARD_DRV2605L_ADDR, BOARD_I2C_FREQ_HZ) == ESP_OK;
     haptics_init(motor_a_ok ? &s_motor_a : NULL, motor_b_ok ? &s_motor_b : NULL);
 
     ESP_LOGI(TAG, "LiDAR %s | sonar %s | IMU %s | motor A %s | motor B %s",
