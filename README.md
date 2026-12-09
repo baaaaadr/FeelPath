@@ -39,6 +39,7 @@ hardware/
   feelpath_kicad.kicad_sch  Wiring schematic (KiCad): source of truth for the pins
 tests/hardware/          Separate ESP-IDF project: standalone test per component
 tests/detection/         PC tests for the detection logic (no board needed)
+docs/bring-up-checklist.md  First session with the hardware: checks and tuning measurements
 ```
 
 **How it works:** one motor follows the LiDAR (aimed at the floor ahead), the other the ultrasonic sensor (aimed up). The closer an obstacle, the stronger that motor vibrates. Distances and strengths are in `DETECTION_CONFIG_DEFAULT` ([detection.h](components/detection/include/detection.h)); which motor follows which sensor is in `board_config.h`.
